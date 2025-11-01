@@ -1,20 +1,46 @@
-# Python
+# ==========================
+# Python-related ignores
+# ==========================
 __pycache__/
 *.pyc
 *.pyo
+*.pyd
+*.db
+*.sqlite3
 
-# Virtual environment
+# ==========================
+# Virtual environments
+# ==========================
 .venv/
 env/
 venv/
 
-# dbt build outputs
+# ==========================
+# dbt build + cache files
+# ==========================
 target/
 logs/
+dbt_packages/
+dbt_modules/
+manifest.json
+run_results.json
+sources.json
+graph.gpickle
+profiles.yml
 
-# System files
+# ==========================
+# Temporary / system files
+# ==========================
 .DS_Store
 .vscode/
-
-# Other temp or cache directories
+.idea/
 tmp/
+*.log
+*.bak
+*.swp
+
+# ==========================
+# OS and misc junk
+# ==========================
+Thumbs.db
+desktop.ini
