@@ -1,0 +1,8 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw   # 👈 change this if your tables are in another schema
+    tables:
+      - name: deliveries
+      - name: matches

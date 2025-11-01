@@ -1,0 +1,263 @@
+version: 2
+
+models:
+  - name: stg_matches
+    description: "Staging model for IPL matches: cleaned types and canonical names. Contains column-level tests and model-level tags for orchestration."
+    tags: ["staging", "quality"]
+
+    tests:
+      
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "season ~ '^[0-9]{4}(/\\d{2})?$'"
+          config:
+            severity: warn
+            alias: valid_season_format
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: >
+              (result IN ('tie', 'no result') AND result_margin IS NULL)
+              OR
+              (result IN ('runs','wickets') AND result_margin >= 0)
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "target_runs IS NULL OR target_runs >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "target_overs IS NULL OR target_overs >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "winner = team1 OR winner = team2 OR winner IS NULL"
+          config:
+            alias: winner_is_a_match_team
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: >
+              (result IN ('tie', 'no result') AND winner IS NULL)
+              OR
+              (result IN ('runs', 'wickets') AND winner IS NOT NULL)
+          config:
+            alias: winner_null_for_no_result
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "toss_winner = team1 OR toss_winner = team2"
+          config:
+            alias: toss_winner_is_a_match_team
+
+    columns:
+      - name: id
+        description: "Unique match identifier (primary key)."
+        tests:
+          - not_null
+          - unique
+
+      - name: season
+        description: "Season year of the IPL tournament."
+        tests:
+          - not_null
+
+      - name: match_date
+        description: "Match date converted to proper DATE type."
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: "'2007-01-01'"
+                max_value: "'2025-12-31'"
+
+      - name: match_type
+        description: "Type of IPL match — includes league and knockout stages."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['league', 'semi final', 'final', '3rd place play-off', 'qualifier 1', 'elimination final', 'qualifier 2', 'eliminator']
+                severity: warn
+
+      - name: toss_decision
+        description: "Decision made by the toss winner — bat or field."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['bat', 'field']
+
+      - name: result
+        description: "How the match was decided — by runs, wickets, tie, or no result."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['runs', 'wickets', 'tie', 'no result']
+
+      - name: result_margin
+        description: "Margin of victory — runs or wickets depending on result type."
+        tests: []
+
+      - name: target_runs
+        description: "Target score set for the chasing team in second innings (if applicable)."
+        tests: []
+
+      - name: target_overs
+        description: "Overs assigned for the target team — applicable only for DLS or shortened matches."
+        tests: []
+
+      - name: super_over
+        description: "Indicates if a super over occurred (TRUE/FALSE)."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['true', 'false']
+
+      - name: winner
+        description: "Winning team of the match."
+        tests: []
+
+      - name: toss_winner
+        description: "Team that won the toss."
+        tests: []
+
+      - name: team1
+        description: "First participating team."
+        tests:
+          - not_null
+
+      - name: team2
+        description: "Second participating team."
+        tests:
+          - not_null
+
+      - name: umpire1
+        description: "The name of the first on-field umpire."
+        tests:
+          - not_null
+
+      - name: umpire2
+        description: "The name of the second on-field umpire."
+        tests:
+          - not_null
+
+  - name: stg_deliveries
+    description: "Staging model for IPL deliveries: ensures inning, over, ball, and scoring consistency."
+    tags: ["staging", "quality"]
+
+    tests:
+      # Removed the underscore prefix (_) from all column names in the expressions.
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "striker <> non_striker"
+          config:
+            alias: different_batters_in_same_delivery
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "total_runs >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "extras >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "batsman_runs >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "total_runs = batsman_runs + extras"
+          config:
+            alias: total_runs_consistency
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "(player_dismissed IS NULL) OR (dismissal_kind IS NOT NULL)"
+          config:
+            alias: dismissal_has_reason
+
+    columns:
+      - name: match_id
+        description: "Foreign key to matches."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_matches')
+                field: id
+
+      - name: inning
+        description: "Inning number (1–4 for super overs)."
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 4
+
+      - name: over
+        description: "Over number (1–20)."
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 20
+
+      - name: ball
+        description: "Ball number within the over (1–6)."
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 6
+
+      - name: ball_id
+        description: "Unique identifier for each delivery."
+        tests:
+          - not_null
+          - unique
+
+      - name: batting_team
+        description: "Team currently batting."
+        tests:
+          - not_null
+
+      - name: bowling_team
+        description: "Team currently bowling."
+        tests:
+          - not_null
+
+      - name: striker
+        description: "Batter on strike."
+        tests:
+          - not_null
+
+      - name: non_striker
+        description: "Batter at non-striker end."
+        tests: []
+
+      - name: bowler
+        description: "Bowler delivering the ball."
+        tests:
+          - not_null
+
+      - name: total_runs
+        description: "Total runs scored in the delivery."
+        tests: []
+
+      - name: extras
+        description: "Runs given as extras (if any)."
+        tests: []
+
+      - name: batsman_runs
+        description: "Runs scored by the batter."
+        tests: []
+
+      - name: player_dismissed
+        description: "Player dismissed (if applicable)."
+        tests: []
+
+      - name: dismissal_kind
+        description: "Type of dismissal."
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['bowled', 'caught', 'run out', 'lbw', 'stumped', 'hit wicket', 'retired hurt', 'obstructing the field', 'caught and bowled', 'retired out']
+                where: 'dismissal_kind IS NOT NULL'
+              config:
+                severity: warn

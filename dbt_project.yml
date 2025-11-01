@@ -1,0 +1,18 @@
+name: 'ipl_dbt_project'
+version: '1.0.0'
+profile: 'ipl_dbt_project'
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+models:
+  ipl_dbt_project:
+    staging:
+      +schema: staging        
+      +materialized: view
+
+    analytics:
+      +schema: analytics   
+      +materialized: table
